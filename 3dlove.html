@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Infinite Heart — 3D Word Heart</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: radial-gradient(circle at 50% 45%, #160722 0%, #070310 55%, #020106 100%);
+      color: #f5eef8;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      cursor: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: none;
+    }
+
+    button, .zoom-btn {
+      cursor: none;
+    }
+
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+    }
+
+    .cursor-aura {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 40;
+      transform: translate(-50%, -50%) scale(1);
+      background: radial-gradient(
+        circle,
+        rgba(255, 130, 195, 0.32) 0%,
+        rgba(244, 63, 124, 0.16) 38%,
+        rgba(192, 132, 252, 0.08) 62%,
+        transparent 76%
+      );
+      box-shadow: 0 0 28px rgba(255, 110, 180, 0.18);
+      filter: blur(2px);
+      transition: width 0.25s ease, height 0.25s ease, opacity 0.25s ease;
+      opacity: 0;
+    }
+
+    .cursor-aura.active {
+      opacity: 1;
+    }
+
+    .cursor-aura.paused {
+      width: 120px;
+      height: 120px;
+      background: radial-gradient(
+        circle,
+        rgba(255, 222, 145, 0.36) 0%,
+        rgba(255, 115, 185, 0.2) 45%,
+        transparent 76%
+      );
+    }
+
+    .cursor-aura.pressed {
+      transform: translate(-50%, -50%) scale(0.84);
+    }
+
+    .custom-cursor {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 34px;
+      height: 34px;
+      pointer-events: none;
+      z-index: 50;
+      transform: translate(-38%, -38%) scale(1);
+      transition: transform 0.14s ease, opacity 0.18s ease, filter 0.18s ease;
+      filter: drop-shadow(0 0 10px rgba(255, 118, 190, 0.9));
+      opacity: 0;
+    }
+
+    .custom-cursor.active {
+      opacity: 1;
+    }
+
+    .custom-cursor.pressed {
+      transform: translate(-38%, -38%) scale(0.82);
+    }
+
+    .custom-cursor.paused {
+      transform: translate(-38%, -38%) scale(1.16);
+      filter: drop-shadow(0 0 13px rgba(255, 228, 155, 0.95));
+    }
+
+    @media (hover: none) and (pointer: coarse) {
+      body, button, .zoom-btn {
+        cursor: auto;
+      }
+      .custom-cursor, .cursor-aura {
+        display: none;
+      }
+    }
+
+    .hud {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .count-main {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      color: #ff8bc6;
+      text-shadow: 0 0 24px rgba(255, 110, 185, 0.55);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .count-sub {
+      font-size: 12px;
+      color: #e2d5ed;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lang-pill {
+      display: inline-block;
+      margin-top: 3px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 92, 168, 0.15);
+      border: 1px solid rgba(255, 150, 204, 0.38);
+      font-size: 11px;
+      color: #ffd8ec;
+      width: fit-content;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 0 20px rgba(255, 105, 180, 0.18);
+    }
+
+    .stage-pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 11px;
+      color: #efe2fa;
+      width: fit-content;
+    }
+
+    .stage-pill.paused {
+      background: rgba(255, 214, 102, 0.18);
+      border-color: rgba(255, 214, 102, 0.55);
+      color: #ffebb0;
+    }
+
+    .zoom-controls {
+      position: fixed;
+      right: 18px;
+      bottom: 78px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .zoom-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 140, 200, 0.38);
+      background: rgba(15, 8, 26, 0.84);
+      color: #ffe8f4;
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+      transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .zoom-btn:hover {
+      background: rgba(255, 95, 172, 0.25);
+      border-color: rgba(255, 165, 214, 0.72);
+    }
+
+    .zoom-btn:active {
+      transform: scale(0.93);
+    }
+
+    .zoom-btn.reset-btn {
+      font-size: 10px;
+      letter-spacing: 0.4px;
+      height: 32px;
+    }
+
+    .caption-banner {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      pointer-events: none;
+      background: rgba(12, 7, 22, 0.76);
+      border: 1px solid rgba(255, 155, 208, 0.22);
+      padding: 8px 18px;
+      border-radius: 12px;
+      font-size: 13px;
+      color: #faf0fd;
+      text-align: center;
+      backdrop-filter: blur(8px);
+      white-space: nowrap;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+  </style>
+</head>
+<body>
+  <div class="cursor-aura" id="cursorAura"></div>
+  <svg class="custom-cursor" id="customCursor" viewBox="0 0 40 40" aria-hidden="true">
+    <defs>
+      <linearGradient id="crystalHeartGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#fff0f8" />
+        <stop offset="45%" stop-color="#ff7ac0" />
+        <stop offset="100%" stop-color="#e11d48" />
+      </linearGradient>
+      <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#fde68a" />
+        <stop offset="100%" stop-color="#f472b6" />
+      </linearGradient>
+    </defs>
+    <ellipse
+      cx="20"
+      cy="20"
+      rx="16.5"
+      ry="9.2"
+      transform="rotate(-28 20 20)"
+      fill="none"
+      stroke="url(#ringGrad)"
+      stroke-width="1.25"
+      stroke-opacity="0.85"
+    />
+    <path
+      d="M20 31.8C19.4 31.8 8.4 24.1 8.4 15.1C8.4 10.8 11.7 7.6 15.7 7.6C18.1 7.6 19.3 8.9 20 10.2C20.7 8.9 21.9 7.6 24.3 7.6C28.3 7.6 31.6 10.8 31.6 15.1C31.6 24.1 20.6 31.8 20 31.8Z"
+      fill="url(#crystalHeartGrad)"
+      stroke="#fff5fa"
+      stroke-width="1.4"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M13.2 13.4C13.2 11.4 14.7 10.1 16.5 10.1"
+      fill="none"
+      stroke="#ffffff"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-opacity="0.85"
+    />
+    <path
+      d="M32.5 5.5L33.4 8.1L36 9L33.4 9.9L32.5 12.5L31.6 9.9L29 9L31.6 8.1Z"
+      fill="#fef08a"
+    />
+  </svg>
+
+  <div class="hud">
+    <div class="count-main" id="wordCounter">0</div>
+    <div class="count-sub" id="targetLabel">/ 22,186 words</div>
+    <div class="lang-pill" id="langCounter">0 / 117 languages</div>
+    <div class="stage-pill" id="stageLabel">Tap: restart • Hold: pause &amp; pinch zoom</div>
+  </div>
+
+  <div class="zoom-controls" id="zoomControls">
+    <button type="button" class="zoom-btn" id="zoomInBtn" title="Zoom In">+</button>
+    <button type="button" class="zoom-btn" id="zoomOutBtn" title="Zoom Out (Infinite Hearts)">−</button>
+    <button type="button" class="zoom-btn reset-btn" id="zoomResetBtn" title="Full Screen Heart">100%</button>
+  </div>
+
+  <div class="caption-banner">
+    pov: i wrote "i love you" 22,000 times... in 117 languages
+  </div>
+
+  <div id="canvas-container"></div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const basePhrases = [
+      ["English", "I love you"],
+      ["Nepali", "म तिमीलाई माया गर्छु"],
+      ["Hindi", "मैं तुमसे प्यार करता हूँ"],
+      ["Spanish", "Te amo"],
+      ["French", "Je t'aime"],
+      ["German", "Ich liebe dich"],
+      ["Italian", "Ti amo"],
+      ["Portuguese", "Eu te amo"],
+      ["Japanese", "愛してる"],
+      ["Korean", "사랑해"],
+      ["Chinese", "我爱你"],
+      ["Russian", "Я тебя люблю"],
+      ["Arabic", "أحبك"],
+      ["Bengali", "আমি তোমাকে ভালোবাসি"],
+      ["Turkish", "Seni seviyorum"],
+      ["Vietnamese", "Anh yêu em"],
+      ["Thai", "ฉันรักคุณ"],
+      ["Greek", "Σ' αγαπώ"],
+      ["Polish", "Kocham Cię"],
+      ["Dutch", "Ik hou van jou"],
+      ["Swedish", "Jag älskar dig"],
+      ["Norwegian", "Jeg elsker deg"],
+      ["Danish", "Jeg elsker dig"],
+      ["Finnish", "Minä rakastan sinua"],
+      ["Hungarian", "Szeretlek"],
+      ["Czech", "Miluji tě"],
+      ["Romanian", "Te iubesc"],
+      ["Ukrainian", "Я тебе кохаю"],
+      ["Hebrew", "אני אוהב אותך"],
+      ["Persian", "دوستت دارم"],
+      ["Urdu", "میں تم سے پیار کرتا ہوں"],
+      ["Tamil", "நான் உன்னை காதலிக்கிறேன்"],
+      ["Telugu", "నేను నిన్ను ప్రేమిస్తున్నాను"],
+      ["Marathi", "मी तुझ्यावर प्रेम करतो"],
+      ["Gujarati", "હું તને પ્રેમ કરું છું"],
+      ["Punjabi", "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ"],
+      ["Malayalam", "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു"],
+      ["Kannada", "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ"],
+      ["Swahili", "Nakupenda"],
+      ["Zulu", "Ngiyakuthanda"],
+      ["Afrikaans", "Ek is lief vir jou"],
+      ["Indonesian", "Aku cinta kamu"],
+      ["Malay", "Saya cinta awak"],
+      ["Tagalog", "Mahal kita"],
+      ["Icelandic", "Ég elska þig"],
+      ["Irish", "Tá grá agam ort"],
+      ["Scottish Gaelic", "Tha gaol agam ort"],
+      ["Welsh", "Rwy'n dy garu di"],
+      ["Esperanto", "Mi amas vin"],
+      ["Latin", "Te amo"],
+      ["Serbian", "Волим те"],
+      ["Croatian", "Volim te"],
+      ["Bulgarian", "Обичам те"],
+      ["Lithuanian", "Aš tave myliu"],
+      ["Latvian", "Es tevi mīlu"],
+      ["Estonian", "Ma armastan sind"],
+      ["Slovak", "Ľúbim ťa"],
+      ["Slovenian", "Ljubim te"],
+      ["Albanian", "Të dua"],
+      ["Macedonian", "Те сакам"],
+      ["Georgian", "მიყვარხარ"],
+      ["Armenian", "Ես քեզ սիրում եմ"],
+      ["Amharic", "እወድሃለሁ"],
+      ["Somali", "Waan ku jeclahay"],
+      ["Hausa", "Ina son ki"],
+      ["Yoruba", "Mo nifẹ rẹ"],
+      ["Igbo", "A hụrụ m gị n'anya"],
+      ["Hawaiian", "Aloha au ia 'oe"],
+      ["Samoan", "Ou te alofa ia te oe"],
+      ["Maori", "Aroha ahau ki a koe"],
+      ["Khmer", "ខ្ញុំស្រឡាញ់អ្នក"],
+      ["Lao", "ຂ້ອຍຮັກເຈົ້າ"],
+      ["Burmese", "မင်းကိုချစ်တယ်"],
+      ["Mongolian", "Би чамд хайртай"],
+      ["Kazakh", "Мен сені сүйемін"],
+      ["Uzbek", "Men seni sevaman"],
+      ["Azerbaijani", "Mən səni sevirəm"],
+      ["Catalan", "T'estimo"],
+      ["Galician", "Quérote"],
+      ["Basque", "Maite zaitut"],
+      ["Maltese", "Inħobbok"],
+      ["Luxembourgish", "Ech hunn dech gär"],
+      ["Frisian", "Ik hâld fan dy"],
+      ["Corsican", "Ti tengu caru"],
+      ["Fijian", "Au domoni iko"],
+      ["Tongan", " 'Oku ou 'ofa atu"],
+      ["Quechua", "Kuyayki"],
+      ["Guarani", "Rohayhu"],
+      ["Haitian Creole", "Mwen renmen ou"],
+      ["Javanese", "Aku tresna kowe"],
+      ["Sundanese", "Abdi bogoh ka anjeun"],
+      ["Cebuano", "Gihigugma ko ikaw"],
+      ["Ilocano", "Ay-ayatenka"],
+      ["Bikol", "Namumutan ta ka"],
+      ["Hiligaynon", "Palangga ko ikaw"],
+      ["Waray", "Hinihigugma ko ikaw"],
+      ["Kapampangan", "Kaluguran da ka"],
+      ["Pangasinan", "Inaro ta ka"],
+      ["Kinyarwanda", "Ndagukunda"],
+      ["Kirundi", "Ndagukunda"],
+      ["Lingala", "Nalingi yo"],
+      ["Wolof", "Nopp naa la"],
+      ["Fula", "Mi yiɗi ma"],
+      ["Tigrinya", "የፍቅረካ"],
+      ["Oromo", "Sin jaaladha"],
+      ["Shona", "Ndinokuda"],
+      ["Xhosa", "Ndiyakuthanda"],
+      ["Sesotho", "Ke a o rata"],
+      ["Setswana", "Ke a go rata"],
+      ["Tswana", "Ke a go rata"],
+      ["Chichewa", "Ndimakukonda"],
+      ["Malagasy", "Tiako ianao"],
+      ["Dhivehi", "އަހަރެން ލޯބިވޭ"],
+      ["Sindhi", "مان توهان سان پيار ڪريان ٿو"],
+      ["Pashto", "زه له تاسو سره مينه لرم"],
+      ["Kurdish", "Ez hez te dikim"],
+      ["Assamese", "মই তোমাক ভাল পাওঁ"]
+    ];
+
+    const languages = Array.from({ length: 117 }, (_, i) => {
+      const [lang, text] = basePhrases[i % basePhrases.length];
+      return { lang, text };
+    });
+
+    function clamp01(v) {
+      return Math.max(0, Math.min(1, v));
+    }
+
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - t, 3);
+    }
+
+    function easeInOutCubic(t) {
+      return t < 0.5
+        ? 4 * t * t * t
+        : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function smoothstep(edge0, edge1, x) {
+      const t = clamp01((x - edge0) / (edge1 - edge0));
+      return t * t * (3 - 2 * t);
+    }
+
+    function slowHeartbeatWave(elapsedSec, beatsPerSec = 0.88) {
+      const phase = (elapsedSec * beatsPerSec) % 1;
+      const beat1 = Math.exp(-Math.pow((phase - 0.18) / 0.085, 2));
+      const beat2 = 0.65 * Math.exp(-Math.pow((phase - 0.39) / 0.095, 2));
+      return beat1 + beat2;
+    }
+
+    function seededRand(seed) {
+      const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+      return x - Math.floor(x);
+    }
+
+    function fullHeartPoint(index, scale = 0.145, centerY = 0.55) {
+      const u = index * 2.39996323;
+      const sinU = Math.sin(u);
+      const cosU = Math.cos(u);
+
+      const r1 = seededRand(index * 1.13);
+      const r2 = seededRand(index * 2.71);
+      const r3 = seededRand(index * 4.19);
+      const radialFill = 0.08 + 0.92 * Math.cbrt(r1);
+
+      const hx = 16 * Math.pow(sinU, 3) * radialFill;
+      const hy =
+        (13 * cosU -
+          5 * Math.cos(2 * u) -
+          2 * Math.cos(3 * u) -
+          Math.cos(4 * u)) *
+        radialFill;
+
+      const lobeFactor = 0.55 + 0.45 * Math.abs(sinU);
+      const maxZ = 6.5 * lobeFactor * Math.sqrt(Math.max(0.04, 1 - Math.pow(radialFill * 0.72, 2)));
+      const z = (r2 * 2 - 1) * maxZ + (r3 - 0.5) * 0.6;
+
+      return new THREE.Vector3(hx * scale, hy * scale + centerY, z * scale);
+    }
+
+    const customCursorEl = document.getElementById("customCursor");
+    const cursorAuraEl = document.getElementById("cursorAura");
+    let pointerX = window.innerWidth * 0.5;
+    let pointerY = window.innerHeight * 0.5;
+    let auraX = pointerX;
+    let auraY = pointerY;
+    let hasPointerMoved = false;
+
+    window.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "mouse" || e.pointerType === "pen") {
+        pointerX = e.clientX;
+        pointerY = e.clientY;
+        if (!hasPointerMoved) {
+          auraX = pointerX;
+          auraY = pointerY;
+          hasPointerMoved = true;
+        }
+        customCursorEl.style.left = `${pointerX}px`;
+        customCursorEl.style.top = `${pointerY}px`;
+        customCursorEl.classList.add("active");
+        cursorAuraEl.classList.add("active");
+      }
+    });
+
+    document.addEventListener("mouseleave", () => {
+      customCursorEl.classList.remove("active");
+      cursorAuraEl.classList.remove("active");
+    });
+
+    const container = document.getElementById("canvas-container");
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x05020c, 0.0075);
+
+    const camera = new THREE.PerspectiveCamera(
+      46,
+      window.innerWidth / window.innerHeight,
+      0.05,
+      240
+    );
+    // Framed nicely to fill the laptop screen at normal view
+    const defaultCamPos = new THREE.Vector3(0, 0.75, 10.4);
+    camera.position.copy(defaultCamPos);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: "high-performance"
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    function createStarTexture() {
+      const c = document.createElement("canvas");
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext("2d");
+      const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, "rgba(255, 255, 255, 1)");
+      grad.addColorStop(0.25, "rgba(255, 235, 248, 0.85)");
+      grad.addColorStop(0.55, "rgba(244, 165, 225, 0.25)");
+      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Lightweight shared heart-glow texture for infinite surrounding hearts (low GPU load)
+    function createMiniHeartGlowTexture() {
+      const c = document.createElement("canvas");
+      c.width = 96;
+      c.height = 96;
+      const ctx = c.getContext("2d");
+      ctx.clearRect(0, 0, 96, 96);
+
+      const halo = ctx.createRadialGradient(48, 48, 4, 48, 48, 46);
+      halo.addColorStop(0, "rgba(255, 130, 195, 0.45)");
+      halo.addColorStop(0.55, "rgba(244, 63, 124, 0.14)");
+      halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, 96, 96);
+
+      ctx.save();
+      ctx.translate(48, 52);
+      ctx.scale(1.15, 1.15);
+      ctx.beginPath();
+      ctx.moveTo(0, 16);
+      ctx.bezierCurveTo(-24, 0, -24, -22, 0, -8);
+      ctx.bezierCurveTo(24, -22, 24, 0, 0, 16);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(255, 178, 220, 0.92)";
+      ctx.shadowColor = "#ff77be";
+      ctx.shadowBlur = 10;
+      ctx.fill();
+      ctx.restore();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const starTexture = createStarTexture();
+    const miniHeartTexture = createMiniHeartGlowTexture();
+
+    const bgStarCount = 2200;
+    const bgStarPos = new Float32Array(bgStarCount * 3);
+    const bgStarCol = new Float32Array(bgStarCount * 3);
+    const starPalette = [
+      new THREE.Color(0xffffff),
+      new THREE.Color(0xffb8e0),
+      new THREE.Color(0xfde68a),
+      new THREE.Color(0xc4b5fd),
+      new THREE.Color(0x93c5fd)
+    ];
+
+    for (let i = 0; i < bgStarCount; i++) {
+      const radius = 14 + seededRand(i * 3.17) * 78;
+      const theta = seededRand(i * 5.23) * Math.PI * 2;
+      const phi = Math.acos(2 * seededRand(i * 7.89) - 1);
+
+      bgStarPos[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+      bgStarPos[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+      bgStarPos[i * 3 + 2] = radius * Math.cos(phi);
+
+      const c = starPalette[i % starPalette.length];
+      const brightness = 0.55 + seededRand(i * 9.11) * 0.45;
+      bgStarCol[i * 3] = c.r * brightness;
+      bgStarCol[i * 3 + 1] = c.g * brightness;
+      bgStarCol[i * 3 + 2] = c.b * brightness;
+    }
+
+    const bgStarGeo = new THREE.BufferGeometry();
+    bgStarGeo.setAttribute("position", new THREE.BufferAttribute(bgStarPos, 3));
+    bgStarGeo.setAttribute("color", new THREE.BufferAttribute(bgStarCol, 3));
+    const bgStarMat = new THREE.PointsMaterial({
+      size: 0.36,
+      map: starTexture,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const bgStarField = new THREE.Points(bgStarGeo, bgStarMat);
+    scene.add(bgStarField);
+
+    const fgStarCount = 420;
+    const fgStarPos = new Float32Array(fgStarCount * 3);
+    const fgStarCol = new Float32Array(fgStarCount * 3);
+    for (let i = 0; i < fgStarCount; i++) {
+      const angle = seededRand(i * 2.31) * Math.PI * 2;
+      const spread = 1.8 + seededRand(i * 4.71) * 10.5;
+      fgStarPos[i * 3] = Math.cos(angle) * spread;
+      fgStarPos[i * 3 + 1] = (seededRand(i * 6.13) - 0.42) * 10.0;
+      fgStarPos[i * 3 + 2] = (seededRand(i * 8.47) - 0.25) * 12.0;
+
+      const c = starPalette[(i * 2) % starPalette.length];
+      const b = 0.45 + seededRand(i * 1.97) * 0.45;
+      fgStarCol[i * 3] = c.r * b;
+      fgStarCol[i * 3 + 1] = c.g * b;
+      fgStarCol[i * 3 + 2] = c.b * b;
+    }
+
+    const fgStarGeo = new THREE.BufferGeometry();
+    fgStarGeo.setAttribute("position", new THREE.BufferAttribute(fgStarPos, 3));
+    fgStarGeo.setAttribute("color", new THREE.BufferAttribute(fgStarCol, 3));
+    const fgStarMat = new THREE.PointsMaterial({
+      size: 0.22,
+      map: starTexture,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const fgStarField = new THREE.Points(fgStarGeo, fgStarMat);
+    scene.add(fgStarField);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.enablePan = true;
+    controls.panSpeed = 0.85;
+    controls.rotateSpeed = 0.72;
+    controls.zoomSpeed = 1.15;
+    controls.minDistance = 0.8;
+    controls.maxDistance = 70;
+    controls.target.set(0, 0.65, 0);
+
+    const activePointers = new Map();
+    let initialPinchDist = null;
+    let pinchStartCameraOffset = null;
+    let manualZoomOverride = false;
+    let isUserManipulating = false;
+    let manualZoomGoal = null;
+    let zoomSlowUntilMs = 0;
+
+    function triggerZoomSlowdown(durationMs = 2800) {
+      zoomSlowUntilMs = Math.max(zoomSlowUntilMs, performance.now() + durationMs);
+    }
+
+    function getPinchDistance() {
+      const pts = Array.from(activePointers.values());
+      if (pts.length < 2) return null;
+      const dx = pts[0].x - pts[1].x;
+      const dy = pts[0].y - pts[1].y;
+      return Math.hypot(dx, dy);
+    }
+
+    function applySmoothZoomFactor(factor) {
+      manualZoomOverride = true;
+      triggerZoomSlowdown(2800);
+      const baseGoal = manualZoomGoal ? manualZoomGoal.clone() : camera.position.clone();
+      const offset = baseGoal.sub(controls.target);
+      const currentDist = offset.length();
+      const nextDist = THREE.MathUtils.clamp(
+        currentDist * factor,
+        controls.minDistance,
+        controls.maxDistance
+      );
+      offset.normalize().multiplyScalar(nextDist);
+      manualZoomGoal = controls.target.clone().add(offset);
+    }
+
+    document.getElementById("zoomInBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      applySmoothZoomFactor(0.75);
+    });
+
+    document.getElementById("zoomOutBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      applySmoothZoomFactor(1.45);
+    });
+
+    document.getElementById("zoomResetBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      manualZoomOverride = false;
+      manualZoomGoal = null;
+      triggerZoomSlowdown(1400);
+      controls.target.set(0, 0.65, 0);
+      camera.position.copy(defaultCamPos);
+    });
+
+    renderer.domElement.addEventListener("wheel", () => {
+      manualZoomOverride = true;
+      manualZoomGoal = null;
+      triggerZoomSlowdown(1600);
+    }, { passive: true });
+
+    controls.addEventListener("start", () => {
+      isUserManipulating = true;
+      manualZoomOverride = true;
+      manualZoomGoal = null;
+    });
+
+    controls.addEventListener("end", () => {
+      isUserManipulating = false;
+    });
+
+    // Main 3D Word Heart
+    const heartGroup = new THREE.Group();
+    scene.add(heartGroup);
+
+    // Lightweight surrounding infinite hearts field (single shared texture = low load)
+    const infiniteHeartsGroup = new THREE.Group();
+    scene.add(infiniteHeartsGroup);
+
+    const textureCache = new Map();
+    function getTextTexture(text, colorHex, glowHex, isNepali = false) {
+      const key = `${text}__${colorHex}__${glowHex}__${isNepali ? "ne" : "std"}`;
+      if (textureCache.has(key)) return textureCache.get(key);
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = 140;
+      const ctx = canvas.getContext("2d");
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const auraGrad = ctx.createRadialGradient(
+        canvas.width / 2,
+        canvas.height / 2,
+        8,
+        canvas.width / 2,
+        canvas.height / 2,
+        195
+      );
+      auraGrad.addColorStop(0, glowHex);
+      auraGrad.addColorStop(0.55, "rgba(255, 115, 185, 0.08)");
+      auraGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = auraGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const fontSize = isNepali ? 32 : 30;
+      ctx.font = `700 ${fontSize}px 'Noto Sans Devanagari', 'Segoe UI', 'Noto Sans', sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "rgba(8, 3, 16, 0.72)";
+      ctx.strokeText(text, canvas.width / 2, canvas.height / 2);
+
+      ctx.shadowColor = colorHex;
+      ctx.shadowBlur = isNepali ? 14 : 15;
+      ctx.fillStyle = colorHex;
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+      texture.minFilter = THREE.LinearFilter;
+      texture.magFilter = THREE.LinearFilter;
+      texture.needsUpdate = true;
+      textureCache.set(key, texture);
+      return texture;
+    }
+
+    const spriteItems = [];
+    const loveThemes = [
+      { text: "#ff99cc", aura: "rgba(255, 105, 180, 0.22)" },
+      { text: "#ffb3d9", aura: "rgba(255, 133, 194, 0.20)" },
+      { text: "#ff7eb6", aura: "rgba(244, 63, 124, 0.22)" },
+      { text: "#ffd1e6", aura: "rgba(255, 182, 217, 0.20)" },
+      { text: "#f5b0ff", aura: "rgba(216, 120, 255, 0.18)" },
+      { text: "#ffc4d6", aura: "rgba(255, 130, 165, 0.20)" }
+    ];
+
+    let englishSampleSprite = null;
+    let nepaliSampleSprite = null;
+
+    const totalHeartWords = 1850;
+    for (let i = 0; i < totalHeartWords; i++) {
+      const t = i / totalHeartWords;
+      const pt = fullHeartPoint(i, 0.145, 0.55);
+      const entry = languages[i % languages.length];
+      const isNepali = entry.lang === "Nepali";
+      const theme = isNepali
+        ? { text: "#ffe4f2", aura: "rgba(255, 175, 220, 0.26)" }
+        : loveThemes[i % loveThemes.length];
+
+      const distFromCenter = pt.length();
+      const baseScale = isNepali
+        ? 0.32
+        : 0.25 + clamp01(distFromCenter / 2.6) * 0.11;
+
+      const mat = new THREE.SpriteMaterial({
+        map: getTextTexture(entry.text, theme.text, theme.aura, isNepali),
+        transparent: true,
+        opacity: 0,
+        depthWrite: false
+      });
+
+      const sprite = new THREE.Sprite(mat);
+      sprite.position.copy(pt);
+      sprite.scale.set(0.001, 0.001, 1);
+      heartGroup.add(sprite);
+
+      if (!englishSampleSprite && entry.lang === "English" && pt.z > 0.35 && pt.y > 0.75) {
+        englishSampleSprite = sprite;
+      }
+      if (!nepaliSampleSprite && isNepali && pt.z > 0.35 && pt.y < 0.85) {
+        nepaliSampleSprite = sprite;
+      }
+
+      spriteItems.push({
+        sprite,
+        mat,
+        basePos: pt.clone(),
+        baseScale,
+        revealAt: t * 0.45,
+        phase: i * 0.31
+      });
+    }
+
+    if (!englishSampleSprite && spriteItems.length > 0) {
+      englishSampleSprite = spriteItems[0].sprite;
+    }
+    if (!nepaliSampleSprite && spriteItems.length > 1) {
+      nepaliSampleSprite = spriteItems[1].sprite;
+    }
+
+    // Build low-load surrounding infinite hearts (180 mini hearts sharing one texture)
+    const miniHeartItems = [];
+    const miniHeartCount = 180;
+    const miniColors = [0xff8bc6, 0xff66b3, 0xffb8e0, 0xf472b6, 0xf5b0ff];
+
+    for (let i = 0; i < miniHeartCount; i++) {
+      const arm = i % 4;
+      const frac = i / miniHeartCount;
+      const angle = frac * Math.PI * 10 + arm * (Math.PI / 2);
+      const radius = 5.8 + Math.pow(frac, 0.82) * 34;
+      const yOffset = (seededRand(i * 5.73) - 0.5) * 18 * (0.4 + frac * 0.8);
+
+      const pos = new THREE.Vector3(
+        Math.cos(angle) * radius,
+        0.65 + yOffset,
+        Math.sin(angle) * radius
+      );
+
+      const mat = new THREE.SpriteMaterial({
+        map: miniHeartTexture,
+        color: miniColors[i % miniColors.length],
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      const sprite = new THREE.Sprite(mat);
+      sprite.position.copy(pos);
+      const sz = 0.85 + frac * 1.45;
+      sprite.scale.set(sz, sz, 1);
+      infiniteHeartsGroup.add(sprite);
+
+      miniHeartItems.push({
+        sprite,
+        mat,
+        baseScale: sz,
+        phase: i * 0.53
+      });
+    }
+
+    const wordCounterEl = document.getElementById("wordCounter");
+    const langCounterEl = document.getElementById("langCounter");
+    const stageLabelEl = document.getElementById("stageLabel");
+
+    const targetWords = 22186;
+    const targetLangs = 117;
+
+    let animStartTime = performance.now();
+    let accumulatedAngle = 0;
+    let lastFrameTime = performance.now();
+
+    const LONG_PRESS_MS = 320;
+    let pressStartTime = 0;
+    let longPressTimerId = null;
+    let isLongPressPaused = false;
+    let pausedElapsedSec = 0;
+    let movedDuringPress = false;
+
+    function syncCursorVisualState() {
+      cursorAuraEl.classList.toggle("paused", isLongPressPaused);
+      customCursorEl.classList.toggle("paused", isLongPressPaused);
+    }
+
+    function restartSequence() {
+      isLongPressPaused = false;
+      manualZoomOverride = false;
+      manualZoomGoal = null;
+      zoomSlowUntilMs = 0;
+      pausedElapsedSec = 0;
+      accumulatedAngle = 0;
+      heartGroup.rotation.y = 0;
+      animStartTime = performance.now();
+      camera.position.copy(defaultCamPos);
+      controls.target.set(0, 0.65, 0);
+      stageLabelEl.classList.remove("paused");
+      syncCursorVisualState();
+    }
+
+    window.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".zoom-controls")) return;
+
+      cursorAuraEl.classList.add("pressed");
+      customCursorEl.classList.add("pressed");
+
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size >= 2) {
+        clearTimeout(longPressTimerId);
+        movedDuringPress = true;
+        manualZoomOverride = true;
+        manualZoomGoal = null;
+        if (!isLongPressPaused) {
+          isLongPressPaused = true;
+          pausedElapsedSec = (performance.now() - animStartTime) / 1000;
+          stageLabelEl.classList.add("paused");
+          syncCursorVisualState();
+        }
+        initialPinchDist = getPinchDistance();
+        pinchStartCameraOffset = camera.position.clone().sub(controls.target);
+        return;
+      }
+
+      pressStartTime = performance.now();
+      movedDuringPress = false;
+      clearTimeout(longPressTimerId);
+      longPressTimerId = setTimeout(() => {
+        if (!movedDuringPress && activePointers.size === 1) {
+          isLongPressPaused = true;
+          pausedElapsedSec = (performance.now() - animStartTime) / 1000;
+          stageLabelEl.classList.add("paused");
+          syncCursorVisualState();
+        }
+      }, LONG_PRESS_MS);
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      const prev = activePointers.get(e.pointerId);
+      if (Math.hypot(e.clientX - prev.x, e.clientY - prev.y) > 8) {
+        movedDuringPress = true;
+      }
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size >= 2 && initialPinchDist && pinchStartCameraOffset) {
+        const currentDist = getPinchDistance();
+        if (currentDist && currentDist > 10) {
+          const scaleRatio = initialPinchDist / currentDist;
+          const targetLen = THREE.MathUtils.clamp(
+            pinchStartCameraOffset.length() * scaleRatio,
+            controls.minDistance,
+            controls.maxDistance
+          );
+          const dir = pinchStartCameraOffset.clone().normalize();
+          camera.position.copy(controls.target).addScaledVector(dir, targetLen);
+        }
+      }
+    });
+
+    function handlePointerUpOrCancel(e) {
+      cursorAuraEl.classList.remove("pressed");
+      customCursorEl.classList.remove("pressed");
+
+      if (e.target && e.target.closest && e.target.closest(".zoom-controls")) return;
+
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) {
+        initialPinchDist = null;
+        pinchStartCameraOffset = null;
+      }
+
+      clearTimeout(longPressTimerId);
+      const heldDuration = performance.now() - pressStartTime;
+
+      if (isLongPressPaused && activePointers.size === 0) {
+        isLongPressPaused = false;
+        animStartTime = performance.now() - pausedElapsedSec * 1000;
+        stageLabelEl.classList.remove("paused");
+        syncCursorVisualState();
+      } else if (!isLongPressPaused && !movedDuringPress && heldDuration < LONG_PRESS_MS && activePointers.size === 0) {
+        restartSequence();
+      }
+    }
+
+    window.addEventListener("pointerup", handlePointerUpOrCancel);
+    window.addEventListener("pointercancel", handlePointerUpOrCancel);
+
+    function getWorldPosOfSprite(sprite) {
+      const worldVec = new THREE.Vector3();
+      sprite.getWorldPosition(worldVec);
+      return worldVec;
+    }
+
+    const tempWorldPos = new THREE.Vector3();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      if (hasPointerMoved) {
+        auraX += (pointerX - auraX) * 0.14;
+        auraY += (pointerY - auraY) * 0.14;
+        cursorAuraEl.style.left = `${auraX}px`;
+        cursorAuraEl.style.top = `${auraY}px`;
+      }
+
+      const elapsed = isLongPressPaused
+        ? pausedElapsedSec
+        : (now - animStartTime) / 1000;
+
+      const isZoomSlowed = now < zoomSlowUntilMs;
+      const rotSpeedMultiplier = isZoomSlowed ? 0.25 : 1.0;
+
+      const counterProgress = clamp01(elapsed / 6.0);
+      const easedCount = easeOutCubic(counterProgress);
+      const currentWords = Math.floor(easedCount * targetWords);
+      const currentLangs =
+        counterProgress === 0
+          ? 0
+          : Math.max(1, Math.min(targetLangs, Math.ceil(easedCount * targetLangs)));
+
+      wordCounterEl.textContent = currentWords.toLocaleString();
+      langCounterEl.textContent = `${currentLangs} / ${targetLangs} languages`;
+
+      const hb = slowHeartbeatWave(elapsed, 0.88);
+      const beatScale = 1 + hb * 0.055;
+
+      let angularVelocity = 0;
+      let surgeBoost = 0;
+      const desiredCamPos = defaultCamPos.clone();
+      const desiredTarget = new THREE.Vector3(0, 0.65, 0);
+
+      if (elapsed < 1.7) {
+        stageLabelEl.textContent = "1/6 Zooming main heart → 'I love you'...";
+        angularVelocity = 0.16;
+        const p = easeInOutCubic(elapsed / 1.7);
+        const enWorld = getWorldPosOfSprite(englishSampleSprite);
+        desiredTarget.lerp(enWorld, p * 0.92);
+        desiredCamPos.set(
+          enWorld.x * 0.72,
+          enWorld.y + 0.08,
+          THREE.MathUtils.lerp(10.4, 1.75, p)
+        );
+      } else if (elapsed < 3.7) {
+        angularVelocity = (100 * Math.PI * 2) / 2.0;
+        if (isLongPressPaused) {
+          stageLabelEl.textContent = "PAUSED — Pinch / + − to zoom • Release to resume";
+          angularVelocity = 0;
+        } else if (isZoomSlowed) {
+          stageLabelEl.textContent = "Zooming — Spin slowed for clear reading";
+        } else {
+          stageLabelEl.textContent = "2/6 Ultra-fast 100x spin (Hold to pause)";
+          desiredCamPos.set(0, 0.85, 8.8);
+        }
+      } else if (elapsed < 6.0) {
+        stageLabelEl.textContent = "3/6 Zooming Nepali 'म तिमीलाई माया गर्छु'...";
+        angularVelocity = 0.2;
+        const p = easeInOutCubic((elapsed - 3.7) / 2.3);
+        const neWorld = getWorldPosOfSprite(nepaliSampleSprite);
+        desiredTarget.lerp(neWorld, p * 0.94);
+        desiredCamPos.set(
+          neWorld.x * 0.72,
+          neWorld.y - 0.04,
+          THREE.MathUtils.lerp(8.8, 1.9, p)
+        );
+      } else if (elapsed < 8.8) {
+        stageLabelEl.textContent = "4/6 Pulling back to full heart...";
+        angularVelocity = 0.34;
+        const p = easeInOutCubic((elapsed - 6.0) / 2.8);
+        desiredCamPos.set(0, 0.75, THREE.MathUtils.lerp(1.9, 10.6, p));
+      } else if (elapsed < 10.6) {
+        stageLabelEl.textContent = "5/6 Gentle heartbeat pulse...";
+        angularVelocity = 0.36;
+        surgeBoost = Math.sin(((elapsed - 8.8) / 1.8) * Math.PI) * 0.04;
+        desiredCamPos.set(0, 0.75, 10.4);
+      } else {
+        stageLabelEl.textContent = isLongPressPaused
+          ? "PAUSED — Pinch / + − to zoom • Release to resume"
+          : isZoomSlowed
+          ? "Zoomed — Slowed rotation for inspection"
+          : "6/6 Full screen heart • Zoom out for ∞ hearts";
+        angularVelocity = 0.38;
+        desiredCamPos.set(
+          Math.sin(elapsed * 0.25) * 0.5,
+          0.75 + Math.sin(elapsed * 0.35) * 0.18,
+          10.4
+        );
+      }
+
+      if (!isLongPressPaused) {
+        accumulatedAngle += angularVelocity * rotSpeedMultiplier * dt;
+      }
+
+      heartGroup.rotation.y = accumulatedAngle;
+      heartGroup.scale.setScalar(beatScale + surgeBoost);
+
+      infiniteHeartsGroup.rotation.y -= 0.05 * dt;
+
+      bgStarField.rotation.y += 0.012 * dt;
+      bgStarField.rotation.x += 0.004 * dt;
+      fgStarField.rotation.y -= 0.035 * dt;
+      fgStarField.position.y = Math.sin(elapsed * 0.3) * 0.18;
+
+      const camDistToTarget = camera.position.distanceTo(controls.target);
+      // Zoom in close (< 4.5): main focus word stays sharp, surrounding words in main heart become soft shadow presence
+      const closeZoomShadowFactor = smoothstep(4.5, 1.5, camDistToTarget);
+
+      const bloomProgress = clamp01(elapsed / 2.1);
+      for (let i = 0; i < spriteItems.length; i++) {
+        const item = spriteItems[i];
+        const localReveal = smoothstep(item.revealAt, item.revealAt + 0.15, bloomProgress);
+        const breath = Math.sin(elapsed * 1.4 + item.phase) * 0.012;
+
+        item.sprite.getWorldPosition(tempWorldPos);
+        const distFromFocus = tempWorldPos.distanceTo(controls.target);
+
+        const focusCloseness = 1 - smoothstep(0.35, 2.3, distFromFocus);
+        const shadowOpacityScale = THREE.MathUtils.lerp(
+          1.0,
+          0.15 + focusCloseness * 0.85,
+          closeZoomShadowFactor
+        );
+
+        item.mat.opacity = localReveal * 0.96 * shadowOpacityScale;
+        const s = Math.max(0.0001, localReveal * item.baseScale);
+        item.sprite.scale.set(s * 2.35, s * 0.64, 1);
+        item.sprite.position.set(
+          item.basePos.x,
+          item.basePos.y + breath,
+          item.basePos.z
+        );
+      }
+
+      // Surrounding infinite hearts:
+      // - Visible as you zoom out past distance 9.5
+      // - When zoomed in close (< 4.5), still show a faint soft shadow/presence (0.08) so other hearts feel present around the main heart
+      const zoomOutInfiniteFactor = smoothstep(9.5, 22.0, camDistToTarget);
+      const presenceShadowFactor = THREE.MathUtils.lerp(0.08, 0.85, zoomOutInfiniteFactor);
+
+      for (let i = 0; i < miniHeartItems.length; i++) {
+        const mh = miniHeartItems[i];
+        const pulse = 1 + 0.12 * Math.sin(elapsed * 1.5 + mh.phase);
+        mh.mat.opacity = presenceShadowFactor * (0.65 + 0.35 * Math.sin(elapsed * 1.1 + mh.phase));
+        const sc = mh.baseScale * pulse;
+        mh.sprite.scale.set(sc, sc, 1);
+      }
+
+      if (manualZoomGoal && !isUserManipulating) {
+        camera.position.lerp(manualZoomGoal, 0.09);
+        if (camera.position.distanceTo(manualZoomGoal) < 0.01) {
+          manualZoomGoal = null;
+        }
+      } else if (!isLongPressPaused && !manualZoomOverride && !isUserManipulating) {
+        const camLerpSpeed = elapsed < 6.0 ? 0.12 : 0.08;
+        camera.position.lerp(desiredCamPos, camLerpSpeed);
+        controls.target.lerp(desiredTarget, camLerpSpeed);
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate(performance.now());
+  </script>
+</body>
+</html>
